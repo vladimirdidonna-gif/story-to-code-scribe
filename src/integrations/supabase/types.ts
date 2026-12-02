@@ -19,21 +19,22 @@ export type Database = {
           classe: string
           owner_id: string
           owner_nome: string | null
-          payload: Json
+          payload: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           classe: string
           owner_id: string
           owner_nome?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
           classe?: string
           owner_id?: string
           owner_nome?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: []
@@ -50,10 +51,11 @@ export type Database = {
           mittente_email: string
           mittente_id: string
           stato: string
-          studenti: Json
+          studenti: NonNullable<Json>
           sync_attiva: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           classe: string
           created_at?: string
@@ -65,7 +67,7 @@ export type Database = {
           mittente_email: string
           mittente_id: string
           stato?: string
-          studenti?: Json
+          studenti?: NonNullable<Json>
           sync_attiva?: boolean
           updated_at?: string
         }
@@ -80,7 +82,7 @@ export type Database = {
           mittente_email?: string
           mittente_id?: string
           stato?: string
-          studenti?: Json
+          studenti?: NonNullable<Json>
           sync_attiva?: boolean
           updated_at?: string
         }
@@ -93,6 +95,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           email: string
           nome?: string | null
@@ -113,6 +116,7 @@ export type Database = {
           updated_at: string
           v: string | null
         }
+        ComputedFields: never
         Insert: {
           k: string
           updated_at?: string
@@ -132,6 +136,7 @@ export type Database = {
           user_id: string
           v: string | null
         }
+        ComputedFields: never
         Insert: {
           k: string
           updated_at?: string
@@ -163,7 +168,7 @@ export type Database = {
         Args: { _classe: string; _owner: string }
         Returns: boolean
       }
-      mia_email: { Args: never; Returns: string }
+      mia_email: { Args: Record<PropertyKey, never>; Returns: string }
     }
     Enums: {
       [_ in never]: never
