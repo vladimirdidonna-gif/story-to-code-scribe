@@ -113,17 +113,20 @@ export type Database = {
       registro_condiviso: {
         Row: {
           k: string
+          owner_id: string | null
           updated_at: string
           v: string | null
         }
         ComputedFields: never
         Insert: {
           k: string
+          owner_id?: string | null
           updated_at?: string
           v?: string | null
         }
         Update: {
           k?: string
+          owner_id?: string | null
           updated_at?: string
           v?: string | null
         }
@@ -168,6 +171,7 @@ export type Database = {
         Args: { _classe: string; _owner: string }
         Returns: boolean
       }
+      leggi_condiviso: { Args: { _k: string }; Returns: string }
       mia_email: { Args: Record<PropertyKey, never>; Returns: string }
     }
     Enums: {

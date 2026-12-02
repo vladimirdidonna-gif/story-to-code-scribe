@@ -231,12 +231,8 @@ export function installCloudStorage(userId: string) {
     async get(k: string, shared?: boolean) {
       try {
         if (shared) {
-          const { data } = await supabase
-            .from("registro_condiviso")
-            .select("v")
-            .eq("k", k)
-            .maybeSingle();
-          if (data?.v != null) return { value: data.v };
+          const { data } = await supabase.rpc("leggi_condiviso", { _k: k });
+          if (data != null) return { value: data as string };
         } else {
           const { data } = await supabase
             .from("registro_dati")
@@ -265,7 +261,7 @@ export function installCloudStorage(userId: string) {
         if (shared) {
           await supabase
             .from("registro_condiviso")
-            .upsert({ k, v: value, updated_at: new Date().toISOString() }, { onConflict: "k" });
+            .upsert({ k, v: value, owner_id: userId, updated_at: new Date().toISOString() }, { onConflict: "k" });
         } else {
           await supabase
             .from("registro_dati")

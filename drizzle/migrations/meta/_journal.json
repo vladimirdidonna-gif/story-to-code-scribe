@@ -8,6 +8,13 @@
       "when": 1793544939312,
       "tag": "0000_docenti_collegati_materia_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796248053973,
+      "tag": "0001_secure_registro_condiviso",
+      "breakpoints": true
     }
   ]
 }
