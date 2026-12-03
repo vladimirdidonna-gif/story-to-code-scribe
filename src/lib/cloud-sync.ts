@@ -131,13 +131,20 @@ export function startCloudSync(userId: string, onRemote: () => void) {
 
   if (!patched && rawSet && rawRemove) {
     patched = true;
+    // Solo i cambiamenti veri vanno al cloud: riscrivere lo stesso valore
+    // (salvataggi periodici di sicurezza) non deve far credere a questo
+    // dispositivo di avere sempre la copia più recente, né rimandare in
+    // cloud una copia vecchia sopra quella nuova di un altro dispositivo.
+    const rawGet = localStorage.getItem.bind(localStorage);
     localStorage.setItem = function (k: string, v: string) {
+      const prev = rawGet(k);
       rawSet(k, v);
-      queue(k, v);
+      if (prev !== v) queue(k, v);
     };
     localStorage.removeItem = function (k: string) {
+      const prev = rawGet(k);
       rawRemove(k);
-      queue(k, null);
+      if (prev !== null) queue(k, null);
     };
   }
 

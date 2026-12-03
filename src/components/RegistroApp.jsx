@@ -8621,9 +8621,13 @@ function Registro({docente,onCambia}) {
         return;
       }
 
-      if(nCloud >= nLocal) {
-        // Il cloud ha più (o uguale) alunni — usa cloud (è la versione più aggiornata)
+      if(nLocal===0) {
+        // Nessun dato sul dispositivo: recupera la copia di riserva dal cloud.
+        // Se il dispositivo ha già i dati (sincronizzati all'accesso) non si
+        // sovrascrivono mai con questa copia, che può essere più vecchia.
         applicaDati(cloudDati, "cloud");
+      } else if(nCloud > nLocal) {
+        console.log("[reg] dati locali già sincronizzati: copia di riserva ignorata");
       } else {
         // Il locale ha più alunni — usa locale E aggiorna il cloud
         const localDati = {};
@@ -8746,12 +8750,12 @@ function Registro({docente,onCambia}) {
         if(!d[k]) return;
         const s = JSON.stringify(d[k]);
         const key = `reg:${_doc}:${k}`;
-        try{localStorage.setItem(key,s);}catch{}
-        try{localStorage.setItem(key+"_bk1",s);}catch{}
-        try{sessionStorage.setItem(key,s);}catch{}
-        try{_idbSet(key,s);_idbSet(key+"_bk",s);}catch{}
+        // Ogni salvataggio scrive già subito i dati: qui si ripristinano solo
+        // le copie mancanti, mai sopra dati più recenti arrivati da un altro dispositivo.
+        try{if(localStorage.getItem(key)===null)localStorage.setItem(key,s);}catch{}
+        try{if(localStorage.getItem(key+"_bk1")===null)localStorage.setItem(key+"_bk1",s);}catch{}
+        try{if(sessionStorage.getItem(key)===null)sessionStorage.setItem(key,s);}catch{}
       });
-      try{localStorage.setItem(`reg:${_doc}:_timestamp`,String(Date.now()));}catch{}
     };
 
     let _tsCloud = 0;
