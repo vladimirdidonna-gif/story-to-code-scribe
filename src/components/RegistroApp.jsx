@@ -406,6 +406,27 @@ const cGetAsync = async k => {
 };
 
 
+// Valore JSON salvato direttamente in localStorage (materie, impostazioni classe).
+// Si aggiorna quando arrivano dati da un altro dispositivo, così un salvataggio
+// non riscrive mai una copia vecchia cancellando ciò che è stato aggiunto altrove.
+function useLSJson(key, def) {
+  const leggi = () => { try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : def; } catch { return def; } };
+  const [val, setVal] = useState(leggi);
+  useEffect(() => {
+    const h = () => { const v = leggi(); setVal(p => (JSON.stringify(p) === JSON.stringify(v) ? p : v)); };
+    h();
+    window.addEventListener("registro-cloud-update", h);
+    window.addEventListener("storage", h);
+    return () => { window.removeEventListener("registro-cloud-update", h); window.removeEventListener("storage", h); };
+  }, [key]);
+  const save = u => {
+    const n = typeof u === "function" ? u(leggi()) : u;
+    try { localStorage.setItem(key, JSON.stringify(n)); } catch {}
+    setVal(n);
+  };
+  return [val, save, leggi];
+}
+
 function useLocal(key, def) {
   const [val, setVal] = useState(() => {
     const v = cGet(key);
@@ -1220,7 +1241,7 @@ function RicercaAltreClassi({classi,classeCorrente,selezionati,onChange}) {
 function MateriaSelector({value,onChange}) {
   const [open,setOpen]=useState(false);
   const [custom,setCustom]=useState("");
-  const [materieExtra,setMaterieExtra]=useState(()=>{try{return JSON.parse(localStorage.getItem("reg:materieExtra")||"[]");}catch{return [];}});
+  const [materieExtra,setMaterieExtra]=useLSJson("reg:materieExtra",[]);
   const ref=useRef(null);
   useEffect(()=>{if(!open)return;const h=e=>{if(ref.current&&!ref.current.contains(e.target))setOpen(false);};window.addEventListener("mousedown",h);return()=>window.removeEventListener("mousedown",h);},[open]);
   const tutteMaterie=[...MATERIE,...materieExtra.filter(m=>!MATERIE.includes(m))];
@@ -1228,9 +1249,7 @@ function MateriaSelector({value,onChange}) {
     const m=custom.trim();
     if(!m)return;
     if(!tutteMaterie.includes(m)){
-      const nuove=[...materieExtra,m];
-      setMaterieExtra(nuove);
-      try{localStorage.setItem("reg:materieExtra",JSON.stringify(nuove));}catch{}
+      setMaterieExtra(cur=>cur.includes(m)?cur:[...cur,m]);
     }
     onChange(m);setCustom("");setOpen(false);
   };
@@ -5255,17 +5274,15 @@ function GestioneClassi({classi,setClassi,onTorna,nomeScuola,setNomeScuola}) {
   const [editId,setEditId]=useState(null);
   const [confirmDel,setConfirmDel]=useState(null);
   const [rinominaClasse,setRinominaClasse]=useState(null);
-  const [classeMeta,setClasseMetaRaw]=useState(()=>{try{return JSON.parse(localStorage.getItem(`reg:${_doc}:classeMeta`)||"{}");}catch{return {};}});
-  const setClasseMeta=v=>{setClasseMetaRaw(v);try{localStorage.setItem(`reg:${_doc}:classeMeta`,JSON.stringify(v));}catch{}};
+  const [classeMeta,setClasseMeta]=useLSJson(`reg:${_doc}:classeMeta`,{});
   const getMeta=nome=>classeMeta[nome]||{coordinatore:false,materie:[]};
-  const setMeta=(nome,patch)=>setClasseMeta({...classeMeta,[nome]:{...getMeta(nome),...patch}});
+  // Parte sempre dai dati salvati più recenti: non cancella materie aggiunte altrove.
+  const setMeta=(nome,patch)=>setClasseMeta(cur=>{const m=cur[nome]||{coordinatore:false,materie:[]};return {...cur,[nome]:{...m,...(typeof patch==="function"?patch(m):patch)}};});
   const isMobile = useIsMobile();
   const utenteAuthGC = useUtenteAuth();
   const [docColOpen,setDocColOpen]=useState(false);
   const toggleMateria=(nome,mat)=>{
-    const cur=getMeta(nome).materie||[];
-    const next=cur.includes(mat)?cur.filter(m=>m!==mat):[...cur,mat];
-    setMeta(nome,{materie:next});
+    setMeta(nome,meta=>{const cur=meta.materie||[];return {materie:cur.includes(mat)?cur.filter(m=>m!==mat):[...cur,mat]};});
   };
   const [bulk, setBulk] = useState("");
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -5307,15 +5324,14 @@ function GestioneClassi({classi,setClassi,onTorna,nomeScuola,setNomeScuola}) {
   const saveAlunno=()=>{if(!sel)return;const n=form.nome.trim(),c=form.cognome.trim();if(!n||!c)return;const cur=classi[sel]||[];if(editId!==null){setClassi({...classi,[sel]:cur.map(s=>s.id===editId?{...s,nome:n,cognome:c}:s)});setEditId(null);}else{setClassi({...classi,[sel]:[...cur,{id:Date.now(),nome:n,cognome:c}]});}setForm({nome:"",cognome:""});setToast(true);};
   const delAlunno=id=>{setClassi({...classi,[sel]:(classi[sel]||[]).filter(s=>s.id!==id)});setConfirmDel(null);setToast(true);};
   const [nuovaMateria, setNuovaMateria] = useState("");
-  const [materieExtra, setMaterieExtraRaw] = useState(()=>{try{return JSON.parse(localStorage.getItem("reg:materieExtra")||"[]");}catch{return [];}});
-  const setMaterieExtra = v => { setMaterieExtraRaw(v); try{localStorage.setItem("reg:materieExtra",JSON.stringify(v));}catch{} };
+  const [materieExtra, setMaterieExtra] = useLSJson("reg:materieExtra", []);
   const tutteMaterie=[...MATERIE,...materieExtra].filter((v,i,a)=>a.indexOf(v)===i);
   const aggiungiMateriaCustom = () => {
     const m = nuovaMateria.trim();
     if(!m) return;
-    if(!tutteMaterie.includes(m)) setMaterieExtra([...materieExtra, m]);
+    if(!tutteMaterie.includes(m)) setMaterieExtra(cur=>cur.includes(m)?cur:[...cur, m]);
     // Aggiunge automaticamente alla classe selezionata
-    if(sel){ const cur=getMeta(sel).materie||[]; if(!cur.includes(m)) setMeta(sel,{materie:[...cur,m]}); }
+    if(sel){ setMeta(sel,meta=>{const cur=meta.materie||[];return {materie:cur.includes(m)?cur:[...cur,m]};}); }
     setNuovaMateria(""); setToast(true);
   };
   return (
@@ -5363,7 +5379,7 @@ function GestioneClassi({classi,setClassi,onTorna,nomeScuola,setNomeScuola}) {
                     const sel2=(getMeta(sel).materie||[]).includes(mat);
                     return(<button key={mat} onClick={()=>toggleMateria(sel,mat)} style={{padding:"5px 12px",background:sel2?TEAL:"#fff",color:sel2?"#fff":"#374151",border:"2px solid "+(sel2?TEAL:"#e5e7eb"),borderRadius:20,fontWeight:sel2?700:400,fontSize:12,cursor:"pointer",display:"flex",alignItems:"center",gap:5}}>
                       {sel2?"✓ ":""}{mat}
-                      {materieExtra.includes(mat)&&<span onClick={e=>{e.stopPropagation();const ne=materieExtra.filter(x=>x!==mat);setMaterieExtra(ne);if(sel){const cur=getMeta(sel).materie||[];setMeta(sel,{materie:cur.filter(x=>x!==mat)});}}} style={{marginLeft:3,color:sel2?"rgba(255,255,255,0.7)":"#9ca3af",fontWeight:900,fontSize:11,lineHeight:1}}>✕</span>}
+                      {materieExtra.includes(mat)&&<span onClick={e=>{e.stopPropagation();setMaterieExtra(cur=>cur.filter(x=>x!==mat));if(sel){setMeta(sel,meta=>({materie:(meta.materie||[]).filter(x=>x!==mat)}));}}} style={{marginLeft:3,color:sel2?"rgba(255,255,255,0.7)":"#9ca3af",fontWeight:900,fontSize:11,lineHeight:1}}>✕</span>}
                     </button>);
                   })}
                 </div>
